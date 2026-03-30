@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Top 5 — Binance OCO Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b10;
+  --surface: #0d1117;
+  --surface2: #161b22;
+  --border: #21262d;
+  --border2: #30363d;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --dim: #484f58;
+  --green: #3fb950;
+  --amber: #d29922;
+  --red: #f85149;
+  --blue: #58a6ff;
+  --purple: #bc8cff;
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; }
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+.wrap { position: relative; z-index: 1; max-width: 920px; margin: 0 auto; padding: 32px 20px 60px; }
+
+.hdr { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 36px; }
+.eyebrow { font-family: var(--mono); font-size: 10px; color: var(--amber); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px; }
+h1 { font-size: 27px; font-weight: 600; line-height: 1.2; }
+h1 span { color: var(--green); }
+.subtitle { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.date-badge { font-family: var(--mono); font-size: 12px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 8px 14px; color: var(--text); text-align: right; }
+.date-label { font-size: 10px; color: var(--dim); margin-bottom: 2px; }
+
+.scan-section { margin-bottom: 28px; }
+.scan-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pair-selector { background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--text); font-family: var(--sans); outline: none; cursor: pointer; }
+.pair-selector:focus { border-color: var(--amber); }
+.btn-main { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; background: var(--green); color: #000; border: none; border-radius: 8px; padding: 11px 24px; cursor: pointer; text-transform: uppercase; transition: background 0.15s; }
+.btn-main:hover { background: #52d96a; }
+.btn-main:disabled { background: var(--surface2); color: var(--dim); cursor: not-allowed; border: 1px solid var(--border); }
+.proxy-badge { font-family: var(--mono); font-size: 10px; color: var(--green); background: rgba(63,185,80,0.08); border: 1px solid rgba(63,185,80,0.2); border-radius: 4px; padding: 4px 8px; }
+.proxy-badge.fail { color: var(--red); background: rgba(248,81,73,0.08); border-color: rgba(248,81,73,0.2); }
+
+.progress-wrap { height: 2px; background: var(--border); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+.progress-inner { height: 100%; background: var(--green); width: 0%; transition: width 0.4s; }
+.scan-status { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+
+.error-msg { background: rgba(248,81,73,0.08); border: 1px solid rgba(248,81,73,0.25); border-radius: 8px; padding: 12px 16px; font-family: var(--mono); font-size: 11px; color: var(--red); margin-bottom: 14px; line-height: 1.7; display: none; }
+
+.rank-header { display: flex; justify-content: space-between; margin-bottom: 14px; }
+.rank-label { font-family: var(--mono); font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+
+.placeholder { text-align: center; padding: 80px 20px; color: var(--dim); font-family: var(--mono); font-size: 12px; }
+.placeholder-big { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+
+/* Cards */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; overflow: hidden; transition: border-color 0.2s; }
+.card:hover { border-color: var(--border2); }
+.card.rank-1 { border-color: rgba(63,185,80,0.35); }
+
+.card-header { display: flex; align-items: center; padding: 16px 20px 14px; gap: 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.rank-num { font-family: var(--mono); font-size: 11px; color: var(--dim); width: 18px; flex-shrink: 0; }
+.rank-num.top { color: var(--green); }
+.coin-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--surface2); border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--amber); flex-shrink: 0; }
+.coin-name { font-size: 16px; font-weight: 600; }
+.coin-pair { font-family: var(--mono); font-size: 10px; color: var(--dim); margin-top: 1px; }
+.tags { display: flex; gap: 5px; flex-wrap: wrap; flex: 1; align-items: center; }
+.tag { font-family: var(--mono); font-size: 9px; padding: 3px 7px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.tag.vol { background: rgba(188,140,255,0.1); color: var(--purple); border: 1px solid rgba(188,140,255,0.2); }
+.tag.rsi { background: rgba(88,166,255,0.1); color: var(--blue); border: 1px solid rgba(88,166,255,0.2); }
+.tag.ema { background: rgba(63,185,80,0.1); color: var(--green); border: 1px solid rgba(63,185,80,0.2); }
+.tag.mom { background: rgba(210,153,34,0.1); color: var(--amber); border: 1px solid rgba(210,153,34,0.2); }
+.tag.macd { background: rgba(255,255,255,0.04); color: var(--muted); border: 1px solid var(--border2); }
+
+.price-block { text-align: right; margin-left: auto; }
+.price-now { font-family: var(--mono); font-size: 15px; font-weight: 700; }
+.price-change { font-family: var(--mono); font-size: 11px; margin-top: 2px; }
+.up { color: var(--green); } .dn { color: var(--red); }
+
+.score-circle { width: 44px; height: 44px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid; flex-shrink: 0; }
+.score-num-big { font-family: var(--mono); font-size: 13px; font-weight: 700; line-height: 1; }
+.score-lbl { font-size: 8px; color: var(--dim); text-transform: uppercase; margin-top: 1px; }
+
+.indicators { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border); }
+.ind { padding: 10px 14px; border-right: 1px solid var(--border); }
+.ind:last-child { border-right: none; }
+.ind-label { font-family: var(--mono); font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+.ind-value { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.ind-value.bull { color: var(--green); } .ind-value.warn { color: var(--amber); }
+.ind-value.bear { color: var(--red); } .ind-value.neutral { color: var(--muted); }
+.ind-sub { font-size: 10px; color: var(--dim); margin-top: 2px; }
+
+.oco-section { padding: 16px 20px; }
+.oco-title { font-family: var(--mono); font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.oco-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.oco-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.oco-box { border-radius: 8px; padding: 12px 14px; border: 1px solid; }
+.oco-box.entry { background: rgba(88,166,255,0.05); border-color: rgba(88,166,255,0.18); }
+.oco-box.tp1   { background: rgba(63,185,80,0.06);  border-color: rgba(63,185,80,0.22); }
+.oco-box.tp2   { background: rgba(63,185,80,0.03);  border-color: rgba(63,185,80,0.12); }
+.oco-box.sl    { background: rgba(248,81,73,0.05);  border-color: rgba(248,81,73,0.2); }
+.oco-box-label { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.oco-box.entry .oco-box-label { color: var(--blue); }
+.oco-box.tp1   .oco-box-label { color: var(--green); }
+.oco-box.tp2   .oco-box-label { color: #2ea043; }
+.oco-box.sl    .oco-box-label { color: var(--red); }
+.oco-price { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--text); word-break: break-all; }
+.oco-pct { font-family: var(--mono); font-size: 10px; margin-top: 3px; color: var(--dim); }
+.oco-box.tp1 .oco-pct { color: var(--green); }
+.oco-box.tp2 .oco-pct { color: #2ea043; }
+.oco-box.sl  .oco-pct { color: var(--red); }
+
+.howto-row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.howto-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+.howto-title { font-family: var(--mono); font-size: 9px; color: var(--amber); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+.howto-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.howto-row:last-child { border-bottom: none; }
+.howto-key { color: var(--muted); }
+.howto-val { font-family: var(--mono); color: var(--text); font-size: 11px; }
+
+.disclaimer { margin-top: 28px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; font-size: 11px; color: var(--dim); line-height: 1.8; }
+.disclaimer strong { color: var(--amber); }
+
+@media (max-width: 640px) {
+  .oco-grid { grid-template-columns: 1fr 1fr; }
+  .indicators { grid-template-columns: repeat(3, 1fr); }
+  .howto-row-grid { grid-template-columns: 1fr; }
+  h1 { font-size: 20px; }
+  .hdr { flex-direction: column; gap: 12px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hdr">
+    <div>
+      <div class="eyebrow">▸ Binance Live Scanner</div>
+      <h1>Daily Top <span>5</span> Bullish Signals</h1>
+      <div class="subtitle">Volume · RSI · EMA crossover · ATR-based OCO levels</div>
+    </div>
+    <div>
+      <div class="date-label">Scan date</div>
+      <div class="date-badge" id="dateBadge">—</div>
+    </div>
+  </div>
+
+  <div class="scan-section">
+    <div class="scan-bar">
+      <select class="pair-selector" id="quoteAsset">
+        <option value="USDT">USDT pairs</option>
+        <option value="BUSD">BUSD pairs</option>
+      </select>
+      <button class="btn-main" id="scanBtn" onclick="runScan()">▶ Run Daily Scan</button>
+      <span class="proxy-badge" id="proxyBadge">● Proxy ready</span>
+    </div>
+    <div class="progress-wrap"><div class="progress-inner" id="progressBar"></div></div>
+    <div class="scan-status" id="scanStatus">Ready — uses CORS proxy to reach Binance API from your browser</div>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <div class="rank-header" id="rankHeader" style="display:none;">
+    <div class="rank-label">Ranked by composite bullish score</div>
+    <div class="rank-label" id="pairsInfo"></div>
+  </div>
+
+  <div id="resultsContainer">
+    <div class="placeholder">
+      <div class="placeholder-big">No scan yet</div>
+      Press "Run Daily Scan" — fetches live data from Binance via CORS proxy
+    </div>
+  </div>
+
+  <div class="disclaimer" id="disclaimer" style="display:none;">
+    <strong>⚠ Risk Disclosure:</strong> Algorithmic signals only — not financial advice. Crypto is highly volatile. Always honour the stop-loss. OCO targets are ATR-based estimates for a 1–2 day window. Never invest more than you can afford to lose.
+  </div>
+
+</div>
+<script>
+// ─── CORS PROXIES — tried in order until one works ────────────────────────────
+const PROXIES = [
+  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+  url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+  url => `https://thingproxy.freeboard.io/fetch/${url}`,
+  url => `https://api.scraperapi.com?api_key=YOUR_KEY&url=${encodeURIComponent(url)}`,
+  url => `https://proxy.cors.sh/${url}`,   // requires free signup for token
+  url => `https://yacdn.org/proxy/${url}`,
+  url => `https://cors-anywhere.herokuapp.com/${url}`, // needs temporary activation
+  url => `https://jsonp.afeld.me/?url=${encodeURIComponent(url)}`,
+  url => url   // direct last-resort (works if user disables CORS in browser)
+];
+
+let activeProxy = 0;
+
+async function apiFetch(path) {
+  const binanceUrl = `https://api.binance.com${path}`;
+  for (let i = activeProxy; i < PROXIES.length; i++) {
+    try {
+      const proxyUrl = PROXIES[i](binanceUrl);
+      const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(12000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (i !== activeProxy) {
+        activeProxy = i;
+        document.getElementById('proxyBadge').textContent = `● Proxy #${i+1} active`;
+      }
+      return data;
+    } catch (e) {
+      if (i === PROXIES.length - 1) throw e;
+    }
+  }
+}
+
+// ─── MATH HELPERS ─────────────────────────────────────────────────────────────
+function fmt(p) {
+  if (!p || isNaN(p)) return '—';
+  if (p >= 1000)   return p.toFixed(2);
+  if (p >= 1)      return p.toFixed(4);
+  if (p >= 0.01)   return p.toFixed(5);
+  if (p >= 0.0001) return p.toFixed(6);
+  return p.toFixed(8);
+}
+function pct(v) { return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; }
+
+function calcEMA(arr, n) {
+  if (arr.length < n) return arr.at(-1);
+  const k = 2 / (n + 1);
+  let e = arr.slice(0, n).reduce((a, b) => a + b, 0) / n;
+  for (let i = n; i < arr.length; i++) e = arr[i] * k + e * (1 - k);
+  return e;
+}
+function calcRSI(c, n = 14) {
+  if (c.length < n + 2) return 50;
+  let g = 0, l = 0;
+  for (let i = c.length - n; i < c.length; i++) {
+    const d = c[i] - c[i - 1];
+    if (d > 0) g += d; else l -= d;
+  }
+  const ag = g / n, al = l / n;
+  return al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+}
+function calcATR(klines, n = 14) {
+  const trs = [];
+  for (let i = 1; i < klines.length; i++) {
+    const h = +klines[i][2], lo = +klines[i][3], pc = +klines[i-1][4];
+    trs.push(Math.max(h - lo, Math.abs(h - pc), Math.abs(lo - pc)));
+  }
+  return trs.slice(-n).reduce((a, b) => a + b, 0) / Math.min(trs.length, n);
+}
+
+// ─── ANALYZE ONE SYMBOL ───────────────────────────────────────────────────────
+async function analyze(sym) {
+  try {
+    const klines = await apiFetch(`/api/v3/klines?symbol=${sym}&interval=4h&limit=60`);
+    if (!klines || klines.length < 30) return null;
+
+    const closes = klines.map(k => +k[4]);
+    const vols   = klines.map(k => +k[5]);
+
+    const price     = closes.at(-1);
+    const prevClose = closes.at(-2);
+    const curVol    = vols.at(-1);
+    const avgVol    = vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
+    const volSurge  = avgVol > 0 ? curVol / avgVol : 0;
+    const candleChg = ((price - prevClose) / prevClose) * 100;
+
+    const rsiVal = calcRSI(closes);
+    const ema9   = calcEMA(closes, 9);
+    const ema21  = calcEMA(closes, 21);
+    const ema50  = calcEMA(closes, 50);
+    const atrVal = calcATR(klines);
+    const macdVal = calcEMA(closes, 12) - calcEMA(closes, 26);
+
+    // ── SCORE (100 pts total) ──
+    let volS = 0, rsiS = 0, emaS = 0, momS = 0, macdS = 0;
+
+    if      (volSurge >= 3)   volS = 30;
+    else if (volSurge >= 2)   volS = 24;
+    else if (volSurge >= 1.5) volS = 18;
+    else if (volSurge >= 1.2) volS = 10;
+    else                      volS = Math.max(0, volSurge * 7);
+
+    if      (rsiVal >= 52 && rsiVal <= 65) rsiS = 25;
+    else if (rsiVal >= 45 && rsiVal < 52)  rsiS = 18;
+    else if (rsiVal >= 65 && rsiVal < 72)  rsiS = 14;
+    else if (rsiVal >= 40 && rsiVal < 45)  rsiS = 8;
+
+    if      (ema9 > ema21 && ema21 > ema50) emaS = 25;
+    else if (ema9 > ema21 && price > ema21) emaS = 18;
+    else if (price > ema21)                 emaS = 10;
+    else if (price > ema50)                 emaS = 5;
+
+    if      (candleChg > 4)   momS = 15;
+    else if (candleChg > 2)   momS = 12;
+    else if (candleChg > 0.5) momS = 8;
+    else if (candleChg > 0)   momS = 4;
+
+    if (macdVal > 0) macdS = 5;
+
+    const total = Math.min(100, volS + rsiS + emaS + momS + macdS);
+
+    // Must have net positive signals to qualify
+    if (candleChg <= 0 || volSurge < 1.1) return null;
+
+    // ── OCO LEVELS (ATR-based) ──
+    const tp1        = price + atrVal * 1.5;
+    const tp2        = price + atrVal * 2.5;
+    const stopPrice  = price - atrVal * 1.0;
+    const stopLimit  = stopPrice * 0.997;  // 0.3% below stop to ensure fill
+    const rrRatio    = atrVal > 0 ? ((tp1 - price) / (price - stopPrice)).toFixed(1) : '—';
+
+    return {
+      symbol: sym, coin: sym.replace(/USDT|BUSD$/,''),
+      price, candleChg, volSurge, rsiVal,
+      ema9, ema21, ema50, atrVal, macdVal,
+      total, volS, rsiS, emaS, momS, macdS,
+      tp1, tp2, stopPrice, stopLimit, rrRatio,
+      tp1Pct: ((tp1 - price) / price) * 100,
+      tp2Pct: ((tp2 - price) / price) * 100,
+      slPct:  ((stopPrice - price) / price) * 100,
+    };
+  } catch { return null; }
+}
+
+// ─── MAIN SCAN ────────────────────────────────────────────────────────────────
+async function runScan() {
+  const btn = document.getElementById('scanBtn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = 'Scanning…';
+  document.getElementById('errorMsg').style.display = 'none';
+  document.getElementById('resultsContainer').innerHTML = `<div class="placeholder"><div class="placeholder-big">Fetching market data…</div>Scanning live Binance via proxy — please wait ~30 seconds</div>`;
+  document.getElementById('rankHeader').style.display = 'none';
+
+  const setP = (p, msg) => {
+    document.getElementById('progressBar').style.width = p + '%';
+    document.getElementById('scanStatus').textContent = msg;
+  };
+
+  try {
+    const quote = document.getElementById('quoteAsset').value;
+    setP(5, 'Fetching 24h tickers…');
+
+    // One call gets ALL tickers — only 1 API request for pre-filtering
+    const all24 = await apiFetch(`/api/v3/ticker/24hr`);
+
+    const exclude = /^(USDC|BUSD|DAI|TUSD|USDP|USDD|FDUSD|EUR|GBP|BRLUP|DOWN|BULL|BEAR|UP|3L|3S)/;
+    const minVol  = quote === 'USDT' ? 3_000_000 : 500;
+
+    let candidates = all24
+      .filter(t =>
+        t.symbol.endsWith(quote) &&
+        !exclude.test(t.symbol.replace(quote, '')) &&
+        parseFloat(t.priceChangePercent) > 1.0 &&   // only coins already moving up
+        parseFloat(t.quoteVolume) > minVol &&
+        parseFloat(t.lastPrice) > 0
+      )
+      .sort((a, b) => {
+        // rank: % change × log(volume) → finds momentum with real liquidity
+        const sa = parseFloat(a.priceChangePercent) * Math.log(parseFloat(a.quoteVolume));
+        const sb = parseFloat(b.priceChangePercent) * Math.log(parseFloat(b.quoteVolume));
+        return sb - sa;
+      })
+      .slice(0, 30);  // top 30 only → only 30 kline calls
+
+    setP(12, `Pre-filtered to ${candidates.length} candidates. Fetching klines…`);
+
+    const results = [];
+    for (let i = 0; i < candidates.length; i++) {
+      const sym = candidates[i].symbol;
+      const prog = Math.round(12 + (i / candidates.length) * 82);
+      setP(prog, `Analyzing ${sym}… (${i+1}/${candidates.length})`);
+      const r = await analyze(sym);
+      if (r) results.push(r);
+      // 250ms pause every 6 calls to stay well under rate limit
+      if (i % 6 === 5) await sleep(250);
+    }
+
+    setP(97, 'Ranking results…');
+    results.sort((a, b) => b.total - a.total);
+    const top5 = results.slice(0, 5);
+
+    setP(100, `✓ Done — scanned ${candidates.length} pairs, found ${results.length} bullish signals`);
+
+    render(top5, candidates.length, results.length, quote);
+    document.getElementById('rankHeader').style.display = 'flex';
+    document.getElementById('pairsInfo').textContent = `${candidates.length} scanned · ${results.length} bullish`;
+    document.getElementById('dateBadge').textContent =
+      new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}) +
+      ' ' + new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('disclaimer').style.display = 'block';
+
+  } catch (err) {
+    const el = document.getElementById('errorMsg');
+    el.style.display = 'block';
+    el.innerHTML = `⚠ All proxies failed: <b>${err.message}</b><br>
+      Try: (1) Refresh and retry · (2) Open in Chrome with CORS disabled (launch with <code>--disable-web-security</code>) · (3) Use a VPN if Binance is blocked in your country`;
+    document.getElementById('proxyBadge').textContent = '● All proxies failed';
+    document.getElementById('proxyBadge').className = 'proxy-badge fail';
+    document.getElementById('resultsContainer').innerHTML = '';
+    setP(0, '');
+  }
+
+  btn.disabled = false;
+  btn.textContent = '▶ Run Daily Scan';
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function scCol(s) {
+  if (s >= 70) return { b: '#3fb950', t: '#3fb950', bg: 'rgba(63,185,80,0.1)' };
+  if (s >= 50) return { b: '#d29922', t: '#d29922', bg: 'rgba(210,153,34,0.1)' };
+  return { b: '#58a6ff', t: '#58a6ff', bg: 'rgba(88,166,255,0.1)' };
+}
+
+function render(coins, scanned, bullish) {
+  if (!coins.length) {
+    document.getElementById('resultsContainer').innerHTML =
+      `<div class="placeholder"><div class="placeholder-big">No signals found</div>Market may be ranging — try again at a different session (London/NY open)</div>`;
+    return;
+  }
+
+  document.getElementById('resultsContainer').innerHTML = coins.map((c, i) => {
+    const sc = scCol(c.total);
+    const tags = [
+      c.volSurge >= 1.5 && `<span class="tag vol">Vol ${c.volSurge.toFixed(1)}x</span>`,
+      (c.rsiVal >= 50 && c.rsiVal <= 65) && `<span class="tag rsi">RSI ${c.rsiVal.toFixed(0)}</span>`,
+      c.ema9 > c.ema21 && `<span class="tag ema">EMA9 > EMA21</span>`,
+      c.candleChg > 1 && `<span class="tag mom">+${c.candleChg.toFixed(2)}%</span>`,
+      c.macdVal > 0 && `<span class="tag macd">MACD+</span>`,
+    ].filter(Boolean).join('');
+
+    const emaLabel = c.ema9 > c.ema21 && c.ema21 > c.ema50 ? ['bull','9>21>50 ✓'] :
+                     c.ema9 > c.ema21 ? ['warn','9>21 ✓'] : ['neutral','Mixed'];
+    const rsiCls   = c.rsiVal >= 50 && c.rsiVal <= 65 ? 'bull' : c.rsiVal > 65 ? 'warn' : 'neutral';
+    const volCls   = c.volSurge >= 2 ? 'bull' : c.volSurge >= 1.4 ? 'warn' : 'neutral';
+    const rrNum    = parseFloat(c.rrRatio);
+
+    return `
+<div class="card ${i===0?'rank-1':''}">
+  <div class="card-header">
+    <div class="rank-num ${i===0?'top':''}">#${i+1}</div>
+    <div class="coin-avatar">${c.coin.slice(0,3)}</div>
+    <div>
+      <div class="coin-name">${c.coin}</div>
+      <div class="coin-pair">${c.symbol} · 4H</div>
+    </div>
+    <div class="tags">${tags}</div>
+    <div class="price-block">
+      <div class="price-now">$${fmt(c.price)}</div>
+      <div class="price-change ${c.candleChg>=0?'up':'dn'}">${pct(c.candleChg)} (4H)</div>
+    </div>
+    <div class="score-circle" style="border-color:${sc.b};background:${sc.bg};">
+      <div class="score-num-big" style="color:${sc.t};">${c.total}</div>
+      <div class="score-lbl">score</div>
+    </div>
+  </div>
+
+  <div class="indicators">
+    <div class="ind"><div class="ind-label">Vol Surge</div><div class="ind-value ${volCls}">${c.volSurge.toFixed(2)}x</div><div class="ind-sub">vs 20-candle avg</div></div>
+    <div class="ind"><div class="ind-label">RSI 14</div><div class="ind-value ${rsiCls}">${c.rsiVal.toFixed(1)}</div><div class="ind-sub">${c.rsiVal>=50&&c.rsiVal<=65?'Bullish zone':c.rsiVal>65?'Overbought':'Neutral'}</div></div>
+    <div class="ind"><div class="ind-label">EMA Stack</div><div class="ind-value ${emaLabel[0]}">${emaLabel[1]}</div><div class="ind-sub">${c.ema9>c.ema21?'Short trend up':'Mixed'}</div></div>
+    <div class="ind"><div class="ind-label">ATR (14)</div><div class="ind-value neutral">$${fmt(c.atrVal)}</div><div class="ind-sub">Volatility unit</div></div>
+    <div class="ind"><div class="ind-label">MACD</div><div class="ind-value ${c.macdVal>0?'bull':'bear'}">${c.macdVal>0?'Positive':'Negative'}</div><div class="ind-sub">${c.macdVal.toFixed(c.price>1?4:8)}</div></div>
+    <div class="ind"><div class="ind-label">Risk/Reward</div><div class="ind-value ${rrNum>=1.5?'bull':'warn'}">${c.rrRatio}:1</div><div class="ind-sub">TP1 vs Stop</div></div>
+  </div>
+
+  <div class="oco-section">
+    <div class="oco-title">OCO Order Values</div>
+    <div class="oco-grid">
+      <div class="oco-box entry">
+        <div class="oco-box-label">📍 Entry — Buy at</div>
+        <div class="oco-price">$${fmt(c.price)}</div>
+        <div class="oco-pct">Current market price</div>
+      </div>
+      <div class="oco-box tp1">
+        <div class="oco-box-label">🎯 TP1 — Limit Price</div>
+        <div class="oco-price">$${fmt(c.tp1)}</div>
+        <div class="oco-pct">${pct(c.tp1Pct)} · +1.5 ATR</div>
+      </div>
+      <div class="oco-box tp2">
+        <div class="oco-box-label">🚀 TP2 — Extended</div>
+        <div class="oco-price">$${fmt(c.tp2)}</div>
+        <div class="oco-pct">${pct(c.tp2Pct)} · +2.5 ATR</div>
+      </div>
+      <div class="oco-box sl">
+        <div class="oco-box-label">🛑 Stop Loss</div>
+        <div class="oco-price">$${fmt(c.stopPrice)}</div>
+        <div class="oco-pct">${pct(c.slPct)} · −1 ATR</div>
+      </div>
+    </div>
+
+    <div class="howto-row-grid">
+      <div class="howto-box">
+        <div class="howto-title">▸ Binance OCO Sell Order Fields</div>
+        <div class="howto-row"><span class="howto-key">Price (Limit TP)</span><span class="howto-val">$${fmt(c.tp1)}</span></div>
+        <div class="howto-row"><span class="howto-key">Stop Price</span><span class="howto-val">$${fmt(c.stopPrice)}</span></div>
+        <div class="howto-row"><span class="howto-key">Stop Limit Price</span><span class="howto-val">$${fmt(c.stopLimit)}</span></div>
+      </div>
+      <div class="howto-box">
+        <div class="howto-title">▸ $100 Position Example</div>
+        <div class="howto-row"><span class="howto-key">Quantity</span><span class="howto-val">${(100/c.price).toFixed(4)} ${c.coin}</span></div>
+        <div class="howto-row"><span class="howto-key">Max loss</span><span class="howto-val">≈ $${Math.abs(c.slPct/100*100).toFixed(2)}</span></div>
+        <div class="howto-row"><span class="howto-key">TP1 profit</span><span class="howto-val">≈ $${(c.tp1Pct/100*100).toFixed(2)}</span></div>
+      </div>
+    </div>
+  </div>
+</div>`;
+  }).join('');
+}
+
+document.getElementById('dateBadge').textContent =
+  new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+</script>
+</body>
+</html>
